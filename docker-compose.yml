@@ -1,0 +1,45 @@
+x-env: &env
+  POSTGRES_USER: postgres
+  POSTGRES_PASSWORD: postgres   # local prototype only
+  POSTGRES_DB: osmarket
+
+services:
+  db-central:
+    image: postgres:17
+    command: ["postgres", "-c", "wal_level=logical"]
+    environment: *env
+    ports: ["127.0.0.1:5432:5432"]
+    volumes:
+      - central-data:/var/lib/postgresql/data
+      # The first part "./src/database/sql/shared.sql" is the file location on your machine. The second after ":" is there it appears in the container. Initdb.d is run when the server is started
+      - ./src/database/sql/init-shared.sql:/docker-entrypoint-initdb.d/01-shared.sql:ro #If we have users tables. If not this could be removed.
+      # Here could be the "per location startup sql script" probably can be duplicated for each region except central
+  db-south:
+    image: postgres:17
+    environment: *env
+    ports: ["127.0.0.1:5433:5432"]
+    volumes:
+      - south-data:/var/lib/postgresql/data
+      - ./db/shared.sql:/docker-entrypoint-initdb.d/01-shared.sql:ro
+
+  db-west:
+    image: postgres:17
+    environment: *env
+    ports: ["127.0.0.1:5434:5432"]
+    volumes:
+      - west-data:/var/lib/postgresql/data
+      - ./db/shared.sql:/docker-entrypoint-initdb.d/01-shared.sql:ro
+
+  db-north:
+    image: postgres:17
+    environment: *env
+    ports: ["127.0.0.1:5435:5432"]
+    volumes:
+      - north-data:/var/lib/postgresql/data
+      - ./db/shared.sql:/docker-entrypoint-initdb.d/01-shared.sql:ro
+
+volumes:
+  central-data:
+  south-data:
+  west-data:
+  north-data:
