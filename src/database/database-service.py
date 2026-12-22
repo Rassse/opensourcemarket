@@ -21,18 +21,17 @@ class Base(DeclarativeBase):
 class DeliveryRequest(Base):
     __tablename__ = "delivery_requests"
 
-    request_id: Column(Integer, primary_key=True)
-    publisher_id: Column(Integer, ForeignKey(f"{publisher_id}"), unique=True)
-
+    request_id: Column(uuid.UUID, primary_key=True)
+    publisher_id: Column(Integer, ForeignKey("users.user_id"))
     title: Column(String)
     description: Column(String)
     post_type: Column(String)
     product_category: Column(String)
     offered_price: Column(float)
-    pickup_location: Column(uuid)
-    destination_location: Column(uuid)
+    pickup_location: Column(uuid.UUID, ForeignKey("locations.location_id"))
+    destination_location: Column(uuid.UUID, ForeignKey("locations.locations_id"))
     status: Column(String)
-    created_at: Column(datetime(timezone=True))
+    created_at: Column(datetime, timezone=True)
     available_from: Column(date)
     available_until: Column(date)
 
@@ -43,19 +42,36 @@ class User(Base):
 
     user_id: Column(Integer, primary_key=True)
 
+    username: Column(String)
+    email: Column(String)
+    role: Column(String)
+    operating_region: Column(String)
+    current_city: Column(String)
+    search_radius: Column(Integer)
+
 
 class Location(Base):
     __tablename__ = "locations"
 
     location__id: Column(Integer, primary_key=True)
 
+    city: Column(String)
+    address: Column(String)
+    latitude: Column(float)
+    longitude: Column(float)
+
 class DeliveryAssignment(Base):
     __tablename__ = "delivery_assignment"
 
     assignment_id: Column(Integer, primary_key=True)
+    request_id: Column(uuid.UUID, ForeignKey("delivery_requests.request_id"), unique=True)
+    courier_id: Column(uuid.UUID, ForeignKey("courier_profiles.courier_id"))
+    
+    assigned_at: Column(datetime(timezone=True))
+
 
 class CourierProfile(Base):
     __tablename__ = "courier_profiles"
 
     courier_id: Column(Integer, primary_key=True)
-
+    user_id: Column(Integer, ForeignKey("users.user_id"), unique=True)
