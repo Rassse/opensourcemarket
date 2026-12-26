@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import type { FormEvent } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Filter, MapPin, Plus, Search, SlidersHorizontal } from "lucide-react";
 import { DeliveryCard } from "../components/DeliveryCard";
@@ -35,8 +36,12 @@ export function Feed() {
   }, [searchParams, setSearchParams]);
 
   async function load() {
-    const next = await deliveryService.list({ ...filters, city: filters.city === "all" ? city : filters.city, radiusKm: radius });
-    setRows(next);
+    try {
+      const next = await deliveryService.list({ ...filters, city: filters.city === "all" ? city : filters.city, radiusKm: radius });
+      setRows(next);
+    } catch {
+      setNotice("Could not load deliveries. Check that the backend and database are running.");
+    }
   }
 
   async function accept(id: string) {

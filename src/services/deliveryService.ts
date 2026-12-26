@@ -1,4 +1,4 @@
-import { initialDeliveries, initialUser } from "../data/mockData";
+import { initialUser } from "../data/mockData";
 import type {
   CreateDeliveryInput,
   DeliveryFilters,
@@ -7,7 +7,11 @@ import type {
   User,
 } from "../types";
 
-const DELIVERY_KEY = "ocs.deliveries.v1";
+// The list comes from the API. Creating and accepting have no endpoints yet, so
+// those changes are still kept in this browser and layered over the API rows.
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8080/api/v1";
+const CREATED_KEY = "ocs.created.v1";
+const ACCEPTED_KEY = "ocs.accepted.v1";
 const USER_KEY = "ocs.user.v1";
 
 // Approximate city-center coordinates used only by the local demo search.
@@ -47,19 +51,27 @@ function writeJson<T>(key: string, value: T): void {
   localStorage.setItem(key, JSON.stringify(value));
 }
 
+async function fetchDeliveries(user: User): Promise<DeliveryRequest[]> {
+  console.log(user);
+  const response = await fetch(`${API_BASE_URL}/delivery-requests?region=${encodeURIComponent(user.operating_region)}`);
+  if (!response.ok) throw new Error(`Could not load deliveries (HTTP ${response.status}).`);
+  return (await response.json()) as DeliveryRequest[];
+}
+
+async function allDeliveries(): Promise<DeliveryRequest[]> {
+  const user = await deliveryService.getUser();
+  const accepted = readJson<string[]>(ACCEPTED_KEY, []);
+  const rows = [...readJson<DeliveryRequest[]>(CREATED_KEY, []), ...(await fetchDeliveries(user))];
+  return rows.map((item) => accepted.includes(item.request_id) ? { ...item, status: "assigned" } : item);
+}
+
 /**
- * Temporary repository for the front-end-only phase.
- *
- * BACKEND INTEGRATION:
- * Replace the implementation of these functions with fetch() calls to the REST
- * API. Keep the exported function signatures stable so page components do not
- * need to know whether data comes from localStorage or the server.
- *
- * Suggested endpoints and payload details are in docs/API_CONTRACT.md.
+ * Delivery data access for page components. Suggested endpoints and payload
+ * details for the remaining operations are in docs/API_CONTRACT.md.
  */
 export const deliveryService = {
   async list(filters?: Partial<DeliveryFilters>): Promise<DeliveryRequest[]> {
-    const rows = readJson(DELIVERY_KEY, initialDeliveries);
+    const rows = await allDeliveries();
     if (!filters) return rows.filter((item) => item.status === "available");
 
     return rows.filter((item) => {
@@ -83,7 +95,6 @@ export const deliveryService = {
   },
 
   async create(input: CreateDeliveryInput, publisherId: string): Promise<DeliveryRequest> {
-    const rows = readJson(DELIVERY_KEY, initialDeliveries);
     const pickup = {
       location_id: crypto.randomUUID(),
       city: input.pickup_city,
@@ -115,7 +126,7 @@ export const deliveryService = {
       available_from: input.available_from,
       available_until: input.available_until,
     };
-    writeJson(DELIVERY_KEY, [created, ...rows]);
+    writeJson(CREATED_KEY, [created, ...readJson<DeliveryRequest[]>(CREATED_KEY, [])]);
     return created;
   },
 
@@ -131,16 +142,14 @@ export const deliveryService = {
   },
 
   async accept(requestId: string): Promise<void> {
-    const rows = readJson<DeliveryRequest[]>(DELIVERY_KEY, initialDeliveries);
+    const rows = await allDeliveries();
     const target = rows.find((item) => item.request_id === requestId);
     if (!target || target.status !== "available") {
       throw new Error("This delivery is no longer available.");
     }
     // The backend must enforce this condition atomically to prevent two couriers
     // accepting the same request concurrently (see API_CONTRACT.md).
-    writeJson(DELIVERY_KEY, rows.map((item) =>
-      item.request_id === requestId ? { ...item, status: "assigned" } : item,
-    ));
+    writeJson(ACCEPTED_KEY, [...readJson<string[]>(ACCEPTED_KEY, []), requestId]);
   },
 
   async signIn(username: string): Promise<User> {
