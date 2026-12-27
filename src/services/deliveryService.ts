@@ -56,7 +56,7 @@ async function apiRequest<T>(path: string, init?: RequestInit): Promise<T | type
   );
 }
 
-/** For operations that must reach the database: fail instead of falling back. */
+// For operations that must reach the database: fail instead of falling back.
 async function requireApi<T>(path: string, init?: RequestInit): Promise<T> {
   const result = await apiRequest<T>(path, init);
   if (result === NOT_IMPLEMENTED) throw new Error("Could not reach the backend. Nothing was saved.");
@@ -106,7 +106,6 @@ function writeJson<T>(key: string, value: T): void {
 async function fetchDeliveries(user: User): Promise<DeliveryRequest[]> {
   const rows = await apiRequest<DeliveryRequest[]>(`/delivery-requests?${regionQuery(user.operating_region)}`);
   if (rows === NOT_IMPLEMENTED) throw new Error("Could not reach the delivery list endpoint.");
-  console.log("here")
 
   return rows;
 }
@@ -120,16 +119,11 @@ async function fetchDeliveries(user: User): Promise<DeliveryRequest[]> {
  */
 export const deliveryService = {
   async list(filters?: Partial<DeliveryFilters>): Promise<DeliveryRequest[]> {
-    console.log("LIST CALLED", filters);
 
     const rows = await fetchDeliveries(await deliveryService.getUser());
 
-    console.log("ALL ROWS", rows);
-    console.log("FILTERS", filters);
-
     if (!filters) {
       const result = rows.filter((item) => item.status === "available");
-      console.log("FINAL RESULTS", result);
       return result;
     }
 
@@ -143,7 +137,6 @@ export const deliveryService = {
       return true;
     });
 
-    console.log("FINAL RESULTS", result);
     return result;
   },
 
