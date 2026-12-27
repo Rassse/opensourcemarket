@@ -53,7 +53,6 @@ export function Feed() {
     } catch {
       setNotice("Could not load deliveries. Check that the backend and database are running.");
     }
-    console.log(user)
   }
 
   async function accept(id: string) {
