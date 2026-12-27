@@ -2,15 +2,14 @@
 
 ## Architecture
 
-For the prototype application database(s) will run on local machine via Docker. 
+The application databases run in a docker container. Backend runs on python and fronend on node. See their corresponding tab for more information. The deliveries are actually saved in the database where as the user handling is only done as demo locally. 
 
-For developing/debugging you can run the python app "as normal" via debugger, just run the compose file firs (see [Usage](#usage)).
+## Open Courier Service (OCS) — Database
 
-## Usage
+This runs all the databases. SQL scripts will create the databases and dummy data. 
 
 ### Prerequisites
-- Python installed
-- Docker installed
+- Docker
 
 ### Running the docker
 
@@ -20,25 +19,17 @@ docker compose up -d
 Shut down with (from the same location as the compose file)
 docker compose down -v
 
-### Using the database via docker
 
-When running you can simply use the db like normal. See database-service.py for an example.
-
-
-
-!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-
-
-# Open Courier Service (OCS) — Front-end
+## Open Courier Service (OCS) — Front-end
 
 React + TypeScript + Tailwind CSS application for the OCS Data-Intensive Systems course project.
 
-## Requirements
+### Requirements
 
 - Node.js 20.19+ or 22.12+
 - npm
 
-## Run locally
+### Run locally
 
 ```bash
 npm install
@@ -47,14 +38,14 @@ npm run dev
 
 Open the local URL printed by Vite.
 
-## Build
+### Build
 
 ```bash
 npm run build
 npm run preview
 ```
 
-## Implemented demo features
+### Implemented demo features
 
 - Sign-in and registration screens (simulated)
 - Delivery feed with seeded mock requests
@@ -66,12 +57,32 @@ npm run preview
 - Schematic map view
 - Browser localStorage persistence
 
-## Backend integration
+### Backend integration
 
-All mock persistence is isolated in `src/services/deliveryService.ts`. Replace these implementations with REST API calls while retaining the exported service methods where possible.
+The deliveries are fetched from the backend with REST.
 
-Read [`docs/API_CONTRACT.md`](docs/API_CONTRACT.md) before implementing endpoints. It documents the current front-end assumptions, suggested API endpoints, payloads, security considerations, concurrency requirements and unresolved design questions for the group.
+### Important demo limitations
 
-## Important demo limitations
+This is a front-end prototype, not a production-ready delivery platform. Authentication is not real, user data is local to one browser, and the map uses placeholder coordinates. Do not use it to process real accounts, deliveries or personal information.
 
-This is a front-end prototype, not a production-ready delivery platform. Authentication is not real, data is local to one browser, and the map uses placeholder coordinates. Do not use it to process real accounts, deliveries or personal information.
+## Open Courier Service (OCS) — Backend
+Backend communicates with the database. It is exposed as REST api for the frontend.
+
+### Requirements
+
+- Python 3.11+
+- (pip (the instructions are only for pip))  
+
+### Install
+
+First install python depedencies and run the docker container with
+```
+pip install -r requirements.txt
+```
+
+### Running the backend
+
+To launch the backend run: 
+```
+python src/backend/app.py
+```
