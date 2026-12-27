@@ -7,8 +7,8 @@ import { Modal } from "../components/Modal";
 import { useApp } from "../services/AppContext";
 import { deliveryService } from "../services/deliveryService";
 import type { CreateDeliveryInput, DeliveryFilters, ProductCategory } from "../types";
+import { citiesOf } from "../data/regions";
 
-const cities = ["Helsinki", "Espoo", "Tampere", "Vantaa", "Oulu", "Turku", "Lahti", "Lappeenranta"];
 const emptyFilters: DeliveryFilters = {
   postType: "all", categories: [], city: "all", minPrice: "", maxPrice: "", postedFrom: "", postedUntil: "",
 };
@@ -23,6 +23,13 @@ export function Feed() {
   const [filterOpen, setFilterOpen] = useState(false);
   const [newOpen, setNewOpen] = useState(searchParams.get("new") === "1");
   const [notice, setNotice] = useState("");
+  const cities = citiesOf(user.operating_region);
+
+  // Switching region in the settings moves the search to that region's cities.
+  useEffect(() => {
+    setCity(user.current_city);
+    setFilters((current) => ({ ...current, city: "all" }));
+  }, [user.operating_region, user.current_city]);
 
   useEffect(() => {
     void load();
@@ -49,18 +56,23 @@ export function Feed() {
       await deliveryService.accept(id);
       await load();
       await refreshDeliveries();
-      setNotice("Delivery accepted in demo mode.");
+      setNotice("Delivery accepted.");
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Could not accept delivery.");
     }
   }
 
   async function create(input: CreateDeliveryInput) {
-    await deliveryService.create(input, user.user_id);
-    await load();
-    await refreshDeliveries();
-    setNewOpen(false);
-    setNotice("Your delivery request has been published.");
+    try {
+      await deliveryService.create(input, user.user_id);
+      await load();
+      await refreshDeliveries();
+      setNewOpen(false);
+      setNotice("Your delivery request has been published.");
+    } catch (error) {
+      setNewOpen(false);
+      setNotice(error instanceof Error ? error.message : "Could not publish the delivery request.");
+    }
   }
 
   const count = useMemo(() => rows.length, [rows]);
@@ -87,10 +99,10 @@ export function Feed() {
       </section>
       <div className="grid gap-3">
         {rows.length ? rows.map((item) => <DeliveryCard key={item.request_id} item={item} onAccept={(id) => void accept(id)}/>) :
-          <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-12 text-center"><Filter className="mx-auto text-slate-300" size={32}/><h2 className="mt-3 font-bold">No matching requests</h2><p className="mt-1 text-sm text-slate-500">Try another city or adjust your filters.</p><button className="btn-secondary mt-4" onClick={() => { setFilters(emptyFilters); setCity("Helsinki"); }}>Clear filters</button></div>}
+          <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-12 text-center"><Filter className="mx-auto text-slate-300" size={32}/><h2 className="mt-3 font-bold">No matching requests</h2><p className="mt-1 text-sm text-slate-500">Try another city or adjust your filters.</p><button className="btn-secondary mt-4" onClick={() => { setFilters(emptyFilters); setCity(user.current_city); }}>Clear filters</button></div>}
       </div>
-      {filterOpen && <FilterModal filters={filters} onClose={() => setFilterOpen(false)} onApply={(next) => { setFilters(next); setFilterOpen(false); }}/>}
-      {newOpen && <NewPostModal onClose={() => setNewOpen(false)} onCreate={create}/>}
+      {filterOpen && <FilterModal filters={filters} cities={cities} onClose={() => setFilterOpen(false)} onApply={(next) => { setFilters(next); setFilterOpen(false); }}/>}
+      {newOpen && <NewPostModal cities={cities} defaultCity={city} onClose={() => setNewOpen(false)} onCreate={create}/>}
     </div>
   );
 }
@@ -99,8 +111,8 @@ export function Feed() {
 // separate mock value in the page.
 const awaitableEmpty: import("../types").DeliveryRequest[] = [];
 
-function FilterModal({ filters, onClose, onApply }: {
-  filters: DeliveryFilters; onClose: () => void; onApply: (filters: DeliveryFilters) => void;
+function FilterModal({ filters, cities, onClose, onApply }: {
+  filters: DeliveryFilters; cities: string[]; onClose: () => void; onApply: (filters: DeliveryFilters) => void;
 }) {
   const [draft, setDraft] = useState(filters);
   const categories: ProductCategory[] = ["food", "electronics", "furniture", "clothing", "books", "other"];
@@ -126,13 +138,13 @@ function FilterModal({ filters, onClose, onApply }: {
   </Modal>;
 }
 
-function NewPostModal({ onClose, onCreate }: {
-  onClose: () => void; onCreate: (input: CreateDeliveryInput) => Promise<void>;
+function NewPostModal({ cities, defaultCity, onClose, onCreate }: {
+  cities: string[]; defaultCity: string; onClose: () => void; onCreate: (input: CreateDeliveryInput) => Promise<void>;
 }) {
   const [form, setForm] = useState<CreateDeliveryInput>({
     title: "", description: "", post_type: "pickup", product_category: "other",
-    offered_price: 0, pickup_city: "Helsinki", pickup_address: "",
-    destination_city: "Helsinki", destination_address: "",
+    offered_price: 0, pickup_city: defaultCity, pickup_address: "",
+    destination_city: defaultCity, destination_address: "",
     available_from: new Date().toISOString().slice(0, 10),
     available_until: new Date(Date.now() + 86_400_000).toISOString().slice(0, 10),
   });
@@ -158,9 +170,9 @@ function NewPostModal({ onClose, onCreate }: {
         <label className="form-label">Post type<select className="form-input" value={form.post_type} onChange={(e) => update("post_type", e.target.value as CreateDeliveryInput["post_type"])}><option value="pickup">Pick up</option><option value="deliver">Deliver</option></select></label>
         <label className="form-label">Product category<select className="form-input" value={form.product_category} onChange={(e) => update("product_category", e.target.value as ProductCategory)}>{["food", "electronics", "furniture", "clothing", "books", "other"].map((x) => <option key={x} value={x}>{x}</option>)}</select></label>
         <label className="form-label sm:col-span-2">Description<textarea className="form-input min-h-24 resize-y" value={form.description} onChange={(e) => update("description", e.target.value)} placeholder="Add pickup details, size or other useful information."/></label>
-        <label className="form-label">Pickup city<input className="form-input" value={form.pickup_city} onChange={(e) => update("pickup_city", e.target.value)}/></label>
+        <label className="form-label">Pickup city<select className="form-input" value={form.pickup_city} onChange={(e) => update("pickup_city", e.target.value)}>{cities.map((name) => <option key={name}>{name}</option>)}</select></label>
         <label className="form-label">Pickup address<input className="form-input" value={form.pickup_address} onChange={(e) => update("pickup_address", e.target.value)}/></label>
-        <label className="form-label">Destination city<input className="form-input" value={form.destination_city} onChange={(e) => update("destination_city", e.target.value)}/></label>
+        <label className="form-label">Destination city<select className="form-input" value={form.destination_city} onChange={(e) => update("destination_city", e.target.value)}>{cities.map((name) => <option key={name}>{name}</option>)}</select></label>
         <label className="form-label">Destination address<input className="form-input" value={form.destination_address} onChange={(e) => update("destination_address", e.target.value)}/></label>
         <label className="form-label">Offered price (€)<input className="form-input" type="number" min="0.01" step="0.01" value={form.offered_price} onChange={(e) => update("offered_price", Number(e.target.value))}/></label>
         <div className="grid grid-cols-2 gap-2">
