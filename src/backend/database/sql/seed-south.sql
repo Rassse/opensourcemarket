@@ -10,16 +10,16 @@ INSERT INTO users (user_id, username, email, role) VALUES
     (105, 'publisher_105', 'publisher105@example.com', 'publisher');
 
 INSERT INTO locations (location_id, city, country, address, latitude, longitude) VALUES
-    (1,  'Madrid', 'Spain', 'Park Street 12',   60.1699, 24.9384),
-    (2,  'Madrid', 'Spain', 'Harbour Road 4',   60.1580, 24.9500),
-    (3,  'Madrid', 'Spain', 'Market Square',    60.1675, 24.9520),
-    (4,  'Madrid', 'Spain', 'Oak Avenue 27',    60.1810, 24.9410),
-    (5,  'Madrid', 'Spain', 'Maple Lane 3',     60.1730, 24.9300),
-    (6,  'Madrid', 'Spain', 'Station Road 18',  60.1700, 24.9450),
-    (7,  'Madrid', 'Spain', 'Main Street 8',    60.1650, 24.9320),
-    (8,  'Madrid', 'Spain', 'Business Park 2',  60.1790, 24.9600),
-    (9,  'Barcelona',    'Spain', 'Library Street 5', 60.2055, 24.6559),
-    (10, 'Barcelona',    'Spain', 'Central Library',  60.2052, 24.6559);
+    (1, 'Madrid', 'Spain', 'Park Street 12', 40.4168, -3.7038),
+    (2, 'Madrid', 'Spain', 'Harbour Road 4', 40.4049, -3.6922),
+    (3, 'Madrid', 'Spain', 'Market Square', 40.4144, -3.6902),
+    (4, 'Madrid', 'Spain', 'Oak Avenue 27', 40.4279, -3.7012),
+    (5, 'Madrid', 'Spain', 'Maple Lane 3', 40.4199, -3.7122),
+    (6, 'Madrid', 'Spain', 'Station Road 18', 40.4169, -3.6972),
+    (7, 'Madrid', 'Spain', 'Main Street 8', 40.4119, -3.7102),
+    (8, 'Madrid', 'Spain', 'Business Park 2', 40.4259, -3.6822),
+    (9, 'Barcelona', 'Spain', 'Library Street 5', 41.3874, 2.1686),
+    (10, 'Barcelona', 'Spain', 'Central Library', 41.3871, 2.1686);
 
 INSERT INTO delivery_requests (
     request_id, publisher_id, title, description, post_type, product_category,
