@@ -22,6 +22,7 @@ services:
       - south-data:/var/lib/postgresql/data
       - ./src/backend/database/sql/init-shared.sql:/docker-entrypoint-initdb.d/01-shared.sql:ro
       - ./src/backend/database/sql/seed-south.sql:/docker-entrypoint-initdb.d/02-seed-south.sql:ro
+      - ./src/backend/database/sql/seed-demo-user.sql:/docker-entrypoint-initdb.d/03-demo-user.sql:ro
 
 
   db-west:
@@ -31,6 +32,7 @@ services:
     volumes:
       - west-data:/var/lib/postgresql/data
       - ./src/backend/database/sql/init-shared.sql:/docker-entrypoint-initdb.d/01-shared.sql:ro
+      - ./src/backend/database/sql/seed-demo-user.sql:/docker-entrypoint-initdb.d/03-demo-user.sql:ro
 
   db-north:
     image: postgres:17
@@ -40,6 +42,7 @@ services:
       - north-data:/var/lib/postgresql/data
       - ./src/backend/database/sql/init-shared.sql:/docker-entrypoint-initdb.d/01-shared.sql:ro
       - ./src/backend/database/sql/seed-north.sql:/docker-entrypoint-initdb.d/02-seed-north.sql:ro
+      - ./src/backend/database/sql/seed-demo-user.sql:/docker-entrypoint-initdb.d/03-demo-user.sql:ro
 
 volumes:
   central-data:
