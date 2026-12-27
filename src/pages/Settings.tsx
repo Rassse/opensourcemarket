@@ -6,6 +6,11 @@ import type { UpdateProfileInput, User, UserRole } from "../types";
 import type { FormEvent } from "react";
 import { REGION_NAMES, citiesOf, cityInRegion } from "../data/regions";
 
+
+// AI USAGE: Claude added the region and city selects, using selected regions/cities from src\data\regions.ts. 
+// On the web app these changes can be seen as an ablitiy to select region in user settings.
+
+
 function formFrom(user: User): UpdateProfileInput {
   return {
     username: user.username, role: user.role, operating_region: user.operating_region,

@@ -9,6 +9,10 @@ import { deliveryService } from "../services/deliveryService";
 import type { CreateDeliveryInput, DeliveryFilters, ProductCategory } from "../types";
 import { citiesOf } from "../data/regions";
 
+// AI USAGE: Claude added the region and city selects, using selected regions/cities from src\data\regions.ts. 
+// On the web app these changes can be seen as an ablitiy to filter cities on the feed window.
+// Claude modified create()
+
 const emptyFilters: DeliveryFilters = {
   postType: "all", categories: [], city: "all", minPrice: "", maxPrice: "", postedFrom: "", postedUntil: "",
 };
