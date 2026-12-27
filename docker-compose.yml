@@ -32,6 +32,7 @@ services:
     volumes:
       - west-data:/var/lib/postgresql/data
       - ./src/backend/database/sql/init-shared.sql:/docker-entrypoint-initdb.d/01-shared.sql:ro
+      - ./src/backend/database/sql/seed-west.sql:/docker-entrypoint-initdb.d/02-seed-west.sql:ro
       - ./src/backend/database/sql/seed-demo-user.sql:/docker-entrypoint-initdb.d/03-demo-user.sql:ro
 
   db-north:

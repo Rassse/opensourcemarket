@@ -9,7 +9,7 @@ import { deliveryService } from "../services/deliveryService";
 import type { CreateDeliveryInput, DeliveryFilters, ProductCategory } from "../types";
 import { citiesOf } from "../data/regions";
 
-// AI USAGE: Claude added the region and city selects, using selected regions/cities from src\data\regions.ts. 
+// AI USAGE: Claude added the region and city selects, using selected regions/cities from src\data\regions.ts.
 // On the web app these changes can be seen as an ablitiy to filter cities on the feed window.
 // Claude modified create()
 
@@ -114,7 +114,7 @@ export function Feed() {
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500"><span>{count} available request{count === 1 ? "" : "s"}</span><span>Showing requests near {city} · {radius} km</span></div>
       </section>
       <div className="grid gap-3">
-        {rows.length ? rows.map((item) => <DeliveryCard key={item.request_id} item={item} onAccept={(id) => void accept(id)} onDelete={item.publisher_id === user.user_id ? (id) => void remove(id) : undefined}/>) :
+        {rows.length ? rows.map((item) => <DeliveryCard key={item.request_id} item={item} onAccept={(id) => void accept(id)} onDelete={item.publisher_id.toString() === user.user_id.toString() ? (id) => void remove(id) : undefined}/>) :
           <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-12 text-center"><Filter className="mx-auto text-slate-300" size={32}/><h2 className="mt-3 font-bold">No matching requests</h2><p className="mt-1 text-sm text-slate-500">Try another city or adjust your filters.</p><button className="btn-secondary mt-4" onClick={() => { setFilters(emptyFilters); setCity(user.current_city); }}>Clear filters</button></div>}
       </div>
       {filterOpen && <FilterModal filters={filters} cities={cities} onClose={() => setFilterOpen(false)} onApply={(next) => { setFilters(next); setFilterOpen(false); }}/>}
