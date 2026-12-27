@@ -18,7 +18,16 @@ INSERT INTO locations (location_id, city, country, address, latitude, longitude)
     (7,  'Helsinki', 'Finland', 'Main Street 8',    60.1650, 24.9320),
     (8,  'Helsinki', 'Finland', 'Business Park 2',  60.1790, 24.9600),
     (9,  'Espoo',    'Finland', 'Library Street 5', 60.2055, 24.6559),
-    (10, 'Espoo',    'Finland', 'Central Library',  60.2052, 24.6559);
+    (10,  'Forssa', 'Finland', 'Park Street 1',   60.1699, 24.9384),
+    (11,  'Kauniainen', 'Finland', 'Harbour Road 4',   60.1580, 24.9500),
+    (12,  'Helsink', 'Finland', 'Market Square',    60.1675, 24.9520),
+    (13,  'Vantaa', 'Finland', 'Oak Avenue 27',    60.1810, 24.9410),
+    (14,  'Helsinki', 'Finland', 'Maple Lane 10',     60.1730, 24.9300),
+    (15,  'Helsinki', 'Finland', 'Station Road 1',  60.1700, 24.9450),
+    (16,  'Helsinki', 'Finland', 'Main Street 18',    61.1650, 24.9320),
+    (17,  'Helsinki', 'Finland', 'Business Park 20',  60.1780, 24.9600),
+    (18,  'Espoo',    'Finland', 'Library Street 15', 60.2155, 24.6559),
+    (19, 'Espoo',    'Finland', 'Keskuskatu 1',  60.2051, 24.6559);
 
 INSERT INTO delivery_requests (
     request_id, publisher_id, title, description, post_type, product_category,

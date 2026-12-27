@@ -209,9 +209,61 @@ def accept_request(region, request_id, user_id):
         return session.get(DeliveryRequest, request_id).to_dict()
 
 def delete_request(region, request_id):
-    #TODO delete the delivery request based on id
-    pass
+    # Claude helped me fix indentation issue
+    with Session(_engine(region)) as session, session.begin():
+        #Find user
+        session.execute(delete(DeliveryAssignment).where(DeliveryAssignment.request_id == request_id))
+        request = session.execute(delete(DeliveryRequest)
+            .where(DeliveryRequest.request_id == request_id)
+            .returning(DeliveryRequest.pickup_location_id, 
+            DeliveryRequest.destination_location_id)
+        ).first()
+
+    if request is None:
+        raise ServiceError(404, "NOT_FDOUND", "Delivery request not found.")
+    
+    location_ids = set(request)
+
+    for location_id in location_ids:
+        still_used= session.scalar(select(DeliveryRequest.request_id).where(or_(
+            DeliveryRequest.pickup_location_id == location_id,
+            DeliveryRequest.destination_location_id == location_id,
+        )).limit(1))
+        if still_used is None:
+            session.execute(delete(Location).where(Location.location_id == location_id))
+    
+    session.flush()
+
 
 def create_request(region, data):
-    #TODO create delivery request based on data from the frontend
-    pass
+    engine = _engine(region)
+    centres = CITY_CENTRES.get(region, {})
+    for city in (data["pickup_city"], data["destination_city"]):
+        if city not in centres:
+            raise ServiceError(400, "UNKNOWN_CITY", f"Unknown city for {region}: {city}")
+ 
+    def location(kind):
+        city = data[f"{kind}_city"]
+        latitude, longitude = centres[city]
+        return Location(
+            city=city, country=region, address=data[f"{kind}_address"],
+            latitude=latitude, longitude=longitude,
+        )
+    # Claude helped me fix indentation issue below
+    with Session(engine) as session, session.begin():
+        if session.get(User, data["publisher_id"]) is None:
+            raise ServiceError(400, "UNKNOWN_USER", "The publishing user does not exist.")
+
+        request = DeliveryRequest(
+            pickup_location=location("pickup"),
+            destination_location=location("destination"),
+            status="available",
+            created_at=datetime.now(UTC),
+            **{key: data[key] for key in (
+                "publisher_id", "title", "description", "post_type", "product_category",
+                "offered_price", "available_from", "available_until",
+            )},
+        )
+        session.add(request)
+        session.flush()
+        return request.to_dict()
