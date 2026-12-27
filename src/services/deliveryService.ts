@@ -1,5 +1,5 @@
 import { initialUser } from "../data/mockData";
-import { REGIONS, cityCenter, cityInRegion } from "../data/regions";
+import { REGIONS, cityInRegion } from "../data/regions";
 import type {
   CreateDeliveryInput,
   DeliveryFilters,
@@ -15,7 +15,7 @@ const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8080
 const USER_KEY = "ocs.user.v1";
 // The prototype has no sign-in: everyone acts as this one demo user, which the
 // database seed must contain (with a courier profile).
-const DEMO_USER_ID = 1;
+const DEMO_USER_ID = "1";
 
 const NOT_IMPLEMENTED = Symbol("endpoint-not-implemented");
 
@@ -133,23 +133,6 @@ export const deliveryService = {
       if (filters.postType && filters.postType !== "all" && item.post_type !== filters.postType) return false;
 
       if (filters.categories?.length && !filters.categories.includes(item.product_category)) return false;
-      // City and radius
-      if (filters.city && filters.city !== "all") {
-        const origin = cityCenter(filters.city);
-        if (origin && filters.radiusKm) {
-          if (distanceKm(origin, item.pickup_location) > filters.radiusKm) return false;
-        } else if (item.pickup_location.city.toLowerCase() !== filters.city.toLowerCase()) {
-          return false;
-        }
-      }
-
-      // Price
-      if (filters.minPrice !== "" && filters.minPrice !== undefined && item.offered_price < filters.minPrice) return false;
-      if (filters.maxPrice !== "" && filters.maxPrice !== undefined && item.offered_price > filters.maxPrice) return false;
-
-      // Posted date
-      if (filters.postedFrom && item.created_at.slice(0, 10) < filters.postedFrom) return false;
-      if (filters.postedUntil && item.created_at.slice(0, 10) > filters.postedUntil) return false;
 
       return true;
     });
@@ -157,7 +140,7 @@ export const deliveryService = {
     return result;
   },
 
-  async create(input: CreateDeliveryInput, publisherId: number): Promise<DeliveryRequest> {
+  async create(input: CreateDeliveryInput, publisherId: string): Promise<DeliveryRequest> {
     const user = await deliveryService.getUser();
     return requireApi<DeliveryRequest>(`/delivery-requests?${regionQuery(user.operating_region)}`, {
       method: "POST",

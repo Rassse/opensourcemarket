@@ -14,7 +14,7 @@ const AppContext = createContext<AppContextValue | null>(null);
 
 export function AppProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User>({
-    user_id: 1,
+    user_id: "user-001",
     username: "courier_mika",
     email: "mika@example.com",
     role: "courier",
