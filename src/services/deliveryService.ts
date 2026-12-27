@@ -103,6 +103,8 @@ function writeJson<T>(key: string, value: T): void {
 async function fetchDeliveries(user: User): Promise<DeliveryRequest[]> {
   const rows = await apiRequest<DeliveryRequest[]>(`/delivery-requests?${regionQuery(user.operating_region)}`);
   if (rows === NOT_IMPLEMENTED) throw new Error("Could not reach the delivery list endpoint.");
+  console.log("here")
+
   return rows;
 }
 
@@ -110,6 +112,8 @@ async function allDeliveries(): Promise<DeliveryRequest[]> {
   const user = await deliveryService.getUser();
   const accepted = readJson<string[]>(ACCEPTED_KEY, []);
   const rows = [...readJson<DeliveryRequest[]>(CREATED_KEY, []), ...(await fetchDeliveries(user))];
+  console.log("here")
+
   return rows.map((item) => accepted.includes(item.request_id) ? { ...item, status: "assigned" } : item);
 }
 
@@ -119,29 +123,31 @@ async function allDeliveries(): Promise<DeliveryRequest[]> {
  */
 export const deliveryService = {
   async list(filters?: Partial<DeliveryFilters>): Promise<DeliveryRequest[]> {
-    const rows = await allDeliveries();
-    if (!filters) return rows.filter((item) => item.status === "available");
+    console.log("LIST CALLED", filters);
 
-    return rows.filter((item) => {
+    const rows = await allDeliveries();
+
+    console.log("ALL ROWS", rows);
+    console.log("FILTERS", filters);
+
+    if (!filters) {
+      const result = rows.filter((item) => item.status === "available");
+      console.log("FINAL RESULTS", result);
+      return result;
+    }
+
+    const result = rows.filter((item) => {
       if (item.status !== "available") return false;
+
       if (filters.postType && filters.postType !== "all" && item.post_type !== filters.postType) return false;
+
       if (filters.categories?.length && !filters.categories.includes(item.product_category)) return false;
-      if (filters.city && filters.city !== "all") {
-        // Radius search from the city centre. Production search should run on the
-        // API (e.g. PostGIS ST_DWithin) from the courier's actual coordinates.
-        const origin = cityCenter(filters.city);
-        if (origin && filters.radiusKm) {
-          if (distanceKm(origin, item.pickup_location) > filters.radiusKm) return false;
-        } else if (item.pickup_location.city.toLowerCase() !== filters.city.toLowerCase()) {
-          return false;
-        }
-      }
-      if (filters.minPrice !== "" && filters.minPrice !== undefined && item.offered_price < filters.minPrice) return false;
-      if (filters.maxPrice !== "" && filters.maxPrice !== undefined && item.offered_price > filters.maxPrice) return false;
-      if (filters.postedFrom && item.created_at.slice(0, 10) < filters.postedFrom) return false;
-      if (filters.postedUntil && item.created_at.slice(0, 10) > filters.postedUntil) return false;
+
       return true;
     });
+
+    console.log("FINAL RESULTS", result);
+    return result;
   },
 
   async create(input: CreateDeliveryInput, publisherId: string): Promise<DeliveryRequest> {
@@ -230,6 +236,7 @@ function createLocally(input: CreateDeliveryInput, publisherId: string, region: 
     available_until: input.available_until,
   };
   writeJson(CREATED_KEY, [created, ...readJson<DeliveryRequest[]>(CREATED_KEY, [])]);
+  console.log("here")
   return created;
 }
 
