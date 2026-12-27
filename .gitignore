@@ -27,3 +27,4 @@ pnpm-debug.log*
 Thumbs.db
 pnpm-lock.yaml
 pnpm-workspace.yaml
+__pycache__
