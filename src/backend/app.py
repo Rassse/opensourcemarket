@@ -1,4 +1,3 @@
-"""REST API for the Open Source Market. Run with: python src/backend/app.py"""
 from datetime import date
 from typing import Literal
 from uuid import UUID
@@ -7,7 +6,6 @@ import uvicorn
 from database import database_service
 from database.database_service import ServiceError
 from fastapi import FastAPI, HTTPException
-from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy.exc import SQLAlchemyError
@@ -55,7 +53,7 @@ class AcceptBody(BaseModel):
 
 @app.get("/api/v1/delivery-requests")
 def list_delivery_requests(region: str):
-    """Return available delivery requests from the database for the region."""
+    #Return available delivery requests from the database for the region.
     return database_service.list_available_requests(region)
 
 
@@ -78,23 +76,12 @@ def delete_delivery_request(region: str, request_id: UUID):
 def error_response(code, message):
     raise HTTPException(status_code=code, detail=message);
 
-
 @app.exception_handler(ServiceError)
 def service_error(_request, error):
     return error_response(error.code, error.message)
 
-
-@app.exception_handler(RequestValidationError)
-def validation_error(_request, error):
-    first = error.errors()[0]
-    field = ".".join(str(part) for part in first["loc"][1:])
-    message = f"{field}: {first['msg']}" if field else first["msg"]
-    return error_response(400, message)
-
-
 @app.exception_handler(SQLAlchemyError)
 def database_error(_request, error):
-    print(f"Database error: {error}")
     return error_response(503, "Could not access the database.")
 
 

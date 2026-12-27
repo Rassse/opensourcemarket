@@ -47,8 +47,10 @@ ENGINES = {
     for region, database_url in DATABASES.items()
 }
 
-# The browser sends no coordinates, so new locations are placed at the city
-# centre. Keep in step with src/data/regions.ts.
+# This wasn't properly implemented in the end on the frontend.
+# This also should not exist in the frontend at all and this should be resolved on the backend via REST.
+# AI USAGE: This was formatted from ts to python format with claude
+
 CITY_CENTRES = {
     "Finland": {
         "Helsinki": (60.1699, 24.9384), "Espoo": (60.2055, 24.6559),
@@ -68,8 +70,7 @@ CITY_CENTRES = {
 
 
 class ServiceError(Exception):
-    """An expected failure that the API reports to the client."""
-
+    # An expected failure that the API reports to the client.
     def __init__(self, status, code, message):
         super().__init__(message)
         self.status = status
@@ -215,13 +216,13 @@ def delete_request(region, request_id):
         session.execute(delete(DeliveryAssignment).where(DeliveryAssignment.request_id == request_id))
         request = session.execute(delete(DeliveryRequest)
             .where(DeliveryRequest.request_id == request_id)
-            .returning(DeliveryRequest.pickup_location_id, 
+            .returning(DeliveryRequest.pickup_location_id,
             DeliveryRequest.destination_location_id)
         ).first()
 
     if request is None:
-        raise ServiceError(404, "NOT_FDOUND", "Delivery request not found.")
-    
+        raise ServiceError(404, "NOT_FOUND", "Delivery request not found.")
+
     location_ids = set(request)
 
     for location_id in location_ids:
@@ -231,7 +232,7 @@ def delete_request(region, request_id):
         )).limit(1))
         if still_used is None:
             session.execute(delete(Location).where(Location.location_id == location_id))
-    
+
     session.flush()
 
 
@@ -241,7 +242,7 @@ def create_request(region, data):
     for city in (data["pickup_city"], data["destination_city"]):
         if city not in centres:
             raise ServiceError(400, "UNKNOWN_CITY", f"Unknown city for {region}: {city}")
- 
+
     def location(kind):
         city = data[f"{kind}_city"]
         latitude, longitude = centres[city]
