@@ -27,7 +27,7 @@ app.add_middleware(
 DATABASES = {
     "Central_country": os.getenv(
         "Central_country_DATABASE_URL",
-        "postgresql+psycopg://postgres:postgres@localhost:5432/osmarket"
+        "postgresql+psycopg://postgres:postgres@localhost:5436/osmarket"
     ),
     "Finland": os.getenv(
         "FINLAND_DATABASE_URL",

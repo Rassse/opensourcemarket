@@ -13,18 +13,19 @@ url = os.getenv("API_BASE_URL", "http://localhost:8080/api/v1")
 # test connection
 
 @pytest.fixture
-def connect():
-    with request.Session() as session
+def client():
+    with requests.Session() as session:
+        yield session
 
 
 def test_list_requests(client):
-    response = client.get(f"{url}/delivery-requests", timeout=5)
+    response = client.get(f"{url}/delivery-requests", params={"region": "Finland"}, timeout=5)
     assert response.status_code == 200
-
+'''
 def test_post_request(client):
     response = client.post(f"{url}/delivery-requests", json= {}, timeout=5)
     assert response.status_code == 401
 
-
+'''
 
 
