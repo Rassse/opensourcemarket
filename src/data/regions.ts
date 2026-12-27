@@ -1,6 +1,8 @@
 // Regions the user can operate in. Each one has its own database in the backend,
 // so the names must match the backend's `region` values (see src/backend/app.py).
 // The backend's "Central_country" is its shared database, not a user region.
+// This script is created by Claude, displaying available countries and cities in the courier app.
+
 
 interface Coordinates {
   latitude: number;

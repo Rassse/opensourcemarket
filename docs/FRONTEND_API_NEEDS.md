@@ -1,3 +1,5 @@
+// AI USAGE: Created by Claude to map requirements between backend and frontend.
+
 # What the frontend needs from the backend
 
 The frontend already calls every endpoint below (`src/services/deliveryService.ts`).

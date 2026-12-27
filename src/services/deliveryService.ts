@@ -114,6 +114,8 @@ async function fetchDeliveries(user: User): Promise<DeliveryRequest[]> {
 /**
  * Delivery data access for page components. The endpoints each operation
  * calls are listed in docs/FRONTEND_API_NEEDS.md.
+ * AI USAGE: functions apiRequest(), localUser(), createLocally() and acceptLocally() were created by Claude. 
+ * Also functions create(), getuser(), updateUser() and accept() were rewritten by Claude to change data source between backend endpoints and dummy data, if backend isn't available.
  */
 export const deliveryService = {
   async list(filters?: Partial<DeliveryFilters>): Promise<DeliveryRequest[]> {
