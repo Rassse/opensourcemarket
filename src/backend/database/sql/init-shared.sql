@@ -11,6 +11,7 @@ CREATE TABLE users (
 CREATE TABLE locations (
     location_id integer PRIMARY KEY,
     city varchar(50),
+    country varchar(50),
     address varchar(100),
     latitude double precision,
     longitude double precision
