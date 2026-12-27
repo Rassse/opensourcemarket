@@ -9,7 +9,6 @@ from database.database_service import ServiceError
 from fastapi import FastAPI, HTTPException
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy.exc import SQLAlchemyError
 
@@ -67,7 +66,7 @@ def create_delivery_request(region: str, body: NewDeliveryRequest):
 
 @app.post("/api/v1/delivery-requests/{request_id}/accept")
 def accept_delivery_request(region: str, request_id: UUID, body: AcceptBody):
-    """Change the status from available to assigned."""
+    #Change the status from available to assigned.
     return database_service.accept_request(region, request_id, body.user_id)
 
 

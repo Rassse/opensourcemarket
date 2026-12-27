@@ -1,4 +1,4 @@
-import { ArrowRight, Clock3, MapPin, Package, ShoppingBag, Truck } from "lucide-react";
+import { ArrowRight, Clock3, MapPin, Package, ShoppingBag, Trash2, Truck } from "lucide-react";
 import type { DeliveryRequest } from "../types";
 
 const categoryLabel: Record<string, string> = {
@@ -6,9 +6,12 @@ const categoryLabel: Record<string, string> = {
   clothing: "Clothing", books: "Books", other: "Other",
 };
 
-export function DeliveryCard({ item, onAccept }: {
+//Claude used to make the styling consisntent with existing styling in file
+
+export function DeliveryCard({ item, onAccept, onDelete }: {
   item: DeliveryRequest;
   onAccept: (id: string) => void;
+  onDelete?: (id: string) => void;
 }) {
   const Icon = item.product_category === "food" ? ShoppingBag : Package;
   const age = Math.max(1, Math.floor((Date.now() - new Date(item.created_at).getTime()) / 60_000));
@@ -35,7 +38,12 @@ export function DeliveryCard({ item, onAccept }: {
             <span className="text-xs text-slate-400">Request #{item.request_id.slice(-4)}</span>
             <div className="flex items-center gap-3">
               <strong className="text-lg font-extrabold text-amber-700">€{item.offered_price.toFixed(2)}</strong>
-              <button className="btn-primary !px-4 !py-2" onClick={() => onAccept(item.request_id)}>
+              {onDelete && (
+                <button className="btn-secondary px-4! py-2!" onClick={() => onDelete(item.request_id)}>
+                  <Trash2 size={15}/>Delete
+                </button>
+              )}
+              <button className="btn-primary px-4! py-2!" onClick={() => onAccept(item.request_id)}>
                 <Truck size={15}/>Accept
               </button>
             </div>

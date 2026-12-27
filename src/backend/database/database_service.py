@@ -1,46 +1,118 @@
-#SQLAlchemy could be a good idea for the database operations? Below example to one of the dbs
-#
+"""Database access for the API: connections, ORM models and all queries."""
+import os
 import uuid
-from datetime import date, datetime, timezone
+from datetime import UTC, datetime
 
 # Claude helped me add missing imports
 from sqlalchemy import (
-    ForeignKey, Integer, String, create_engine, text,
-    Column, DateTime, Date, Float, Uuid
+    Column,
+    Date,
+    DateTime,
+    Float,
+    ForeignKey,
+    Integer,
+    String,
+    Uuid,
+    create_engine,
+    delete,
+    or_,
+    select,
+    update,
 )
-from sqlalchemy.orm import DeclarativeBase
+from sqlalchemy.orm import DeclarativeBase, Session, relationship
+
+# Database configuration based on region.
+DATABASES = {
+    "Central_country": os.getenv(
+        "Central_country_DATABASE_URL",
+        "postgresql+psycopg://postgres:postgres@localhost:5436/osmarket"
+    ),
+    "Finland": os.getenv(
+        "FINLAND_DATABASE_URL",
+        "postgresql+psycopg://postgres:postgres@localhost:5435/osmarket"
+    ),
+    "Spain": os.getenv(
+        "SPAIN_DATABASE_URL",
+        "postgresql+psycopg://postgres:postgres@localhost:5433/osmarket"
+    ),
+    "Germany": os.getenv(
+        "GERMANY_DATABASE_URL",
+        "postgresql+psycopg://postgres:postgres@localhost:5434/osmarket"
+    )
+}
+
+# Create an engine for each configured database.
+ENGINES = {
+    region: create_engine(database_url, pool_pre_ping=True)
+    for region, database_url in DATABASES.items()
+}
+
+# The browser sends no coordinates, so new locations are placed at the city
+# centre. Keep in step with src/data/regions.ts.
+CITY_CENTRES = {
+    "Finland": {
+        "Helsinki": (60.1699, 24.9384), "Espoo": (60.2055, 24.6559),
+        "Tampere": (61.4978, 23.7610), "Vantaa": (60.2934, 25.0378),
+        "Oulu": (65.0121, 25.4651), "Turku": (60.4518, 22.2666),
+        "Lahti": (60.9827, 25.6612), "Lappeenranta": (61.0587, 28.1887),
+    },
+    "Spain": {
+        "Madrid": (40.4168, -3.7038), "Barcelona": (41.3874, 2.1686),
+        "Valencia": (39.4699, -0.3763), "Seville": (37.3891, -5.9845),
+    },
+    "Germany": {
+        "Berlin": (52.5200, 13.4050), "Munich": (48.1351, 11.5820),
+        "Hamburg": (53.5511, 9.9937), "Frankfurt": (50.1109, 8.6821),
+    },
+}
 
 
-engine = create_engine("postgresql+psycopg://postgres:postgres@localhost:5435/osmarket")
-with engine.connect() as connection:
-    print(connection.execute(text("SELECT 'Connected to north!'")).scalar())
+class ServiceError(Exception):
+    """An expected failure that the API reports to the client."""
 
+    def __init__(self, status, code, message):
+        super().__init__(message)
+        self.status = status
+        self.code = code
+        self.message = message
 
 
 # Here I learned about classes in sqlalchemy
 # https://docs.sqlalchemy.org/en/21/orm/mapping_styles.html
 # https://www.geeksforgeeks.org/python/sqlalchemy-mapping-python-classes/
 class Base(DeclarativeBase):
-    pass
+    def to_dict(self):
+        return {column.key: getattr(self, column.key) for column in self.__mapper__.column_attrs}
 
 # Classes based on API_CONTRACT.md section 3. delivery request representation schemas and mockData.ts
 class DeliveryRequest(Base):
     __tablename__ = "delivery_requests"
     # Claude helped me fix ":" -> "="
-    request_id = Column(Uuid, primary_key=True)
+    request_id = Column(Uuid, primary_key=True, default=uuid.uuid4)
     publisher_id = Column(Integer, ForeignKey("users.user_id"))
     title = Column(String)
     description = Column(String)
     post_type = Column(String)
     product_category = Column(String)
     offered_price = Column(Float)
-    pickup_location = Column(Integer, ForeignKey("locations.location_id"))
+    pickup_location_id = Column("pickup_location", Integer, ForeignKey("locations.location_id"))
     # Claude helped me fix a typo in location below
-    destination_location = Column(Integer, ForeignKey("locations.location_id"))
+    destination_location_id = Column("destination_location", Integer, ForeignKey("locations.location_id"))
     status = Column(String)
     created_at = Column(DateTime(timezone=True))
     available_from = Column(Date)
     available_until = Column(Date)
+
+    # Nested objects, like the DeliveryRequest type in src/types/index.ts.
+    pickup_location = relationship("Location", foreign_keys=[pickup_location_id], lazy="joined")
+    destination_location = relationship("Location", foreign_keys=[destination_location_id], lazy="joined")
+
+    def to_dict(self):
+        data = super().to_dict()
+        for name in ("pickup_location", "destination_location"):
+            del data[f"{name}_id"]
+            data[name] = getattr(self, name).to_dict()
+        return data
 
 
 
@@ -48,7 +120,6 @@ class User(Base):
     __tablename__ = "users"
 
     user_id = Column(Integer, primary_key=True)
-
     username = Column(String)
     email = Column(String)
     role = Column(String)
@@ -61,7 +132,6 @@ class Location(Base):
     __tablename__ = "locations"
 
     location_id = Column(Integer, primary_key=True)
-
     city = Column(String)
     country = Column(String)
     address = Column(String)
@@ -75,7 +145,6 @@ class DeliveryAssignment(Base):
     assignment_id = Column(Integer, primary_key=True)
     request_id = Column(Uuid, ForeignKey("delivery_requests.request_id"), unique=True)
     courier_id = Column(Integer, ForeignKey("courier_profiles.courier_id"))
-
     assigned_at = Column(DateTime(timezone=True))
 
 
@@ -84,3 +153,65 @@ class CourierProfile(Base):
 
     courier_id = Column(Integer, primary_key=True)
     user_id = Column(Integer, ForeignKey("users.user_id"), unique=True)
+
+
+# ---- Operations ----
+
+def _engine(region):
+    engine = ENGINES.get(region)
+    if engine is None:
+        raise ServiceError(
+            400, "UNSUPPORTED_REGION",
+            f"Unsupported region: {region}. Supported regions: {list(ENGINES)}",
+        )
+    return engine
+
+
+def list_available_requests(region):
+    query = (
+        select(DeliveryRequest)
+        .where(DeliveryRequest.status == "available")
+        .order_by(DeliveryRequest.created_at.desc())
+    )
+    with Session(_engine(region)) as session:
+        return [request.to_dict() for request in session.scalars(query)]
+
+
+def accept_request(region, request_id, user_id):
+    with Session(_engine(region)) as session, session.begin():
+        #Find user
+        courier = session.scalar(select(CourierProfile).where(CourierProfile.user_id == user_id))
+        if courier is None:
+            raise ServiceError(403, "NOT_A_COURIER", "You need a courier profile to accept deliveries.")
+
+        #Check and change. Postgres handles locks
+        claimed = session.scalar(
+            update(DeliveryRequest)
+            .where(DeliveryRequest.request_id == request_id, DeliveryRequest.status == "available")
+            .values(status="assigned")
+            .returning(DeliveryRequest.request_id)
+        )
+
+        #Check results of claiming
+        if claimed is None:
+            if session.get(DeliveryRequest, request_id) is None:
+                raise ServiceError(404, "NOT_FOUND", "Delivery request not found.")
+            raise ServiceError(409, "DELIVERY_ALREADY_ASSIGNED", "This delivery is no longer available.")
+
+        #Update delivery assingment
+        session.add(DeliveryAssignment(
+            request_id=request_id,
+            courier_id=courier.courier_id,
+            assigned_at=datetime.now(UTC),
+        ))
+
+        session.flush() #Write out and return changes
+        return session.get(DeliveryRequest, request_id).to_dict()
+
+def delete_request(region, request_id):
+    #TODO delete the delivery request based on id
+    pass
+
+def create_request(region, data):
+    #TODO create delivery request based on data from the frontend
+    pass

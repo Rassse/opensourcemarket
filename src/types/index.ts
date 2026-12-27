@@ -10,7 +10,7 @@ export type ProductCategory =
   | "other";
 
 export interface User {
-  user_id: string;
+  user_id: number;
   username: string;
   email: string;
   role: UserRole;
@@ -21,7 +21,7 @@ export interface User {
 }
 
 export interface Location {
-  location_id: string;
+  location_id: number;
   city: string;
   country: string;
   address: string;
@@ -31,7 +31,7 @@ export interface Location {
 
 export interface DeliveryRequest {
   request_id: string;
-  publisher_id: string;
+  publisher_id: number;
   title: string;
   description: string;
   post_type: PostType;

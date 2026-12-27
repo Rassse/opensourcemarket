@@ -62,6 +62,18 @@ export function Feed() {
     }
   }
 
+  async function remove(id: string) {
+    if (!window.confirm("Really delete?")) return;
+    try {
+      await deliveryService.delete(id);
+      await load();
+      await refreshDeliveries();
+      setNotice("Delivery request deleted!");
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Couldn't delete delivery request!");
+    }
+  }
+
   async function create(input: CreateDeliveryInput) {
     try {
       await deliveryService.create(input, user.user_id);
@@ -98,7 +110,7 @@ export function Feed() {
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500"><span>{count} available request{count === 1 ? "" : "s"}</span><span>Showing requests near {city} · {radius} km</span></div>
       </section>
       <div className="grid gap-3">
-        {rows.length ? rows.map((item) => <DeliveryCard key={item.request_id} item={item} onAccept={(id) => void accept(id)}/>) :
+        {rows.length ? rows.map((item) => <DeliveryCard key={item.request_id} item={item} onAccept={(id) => void accept(id)} onDelete={item.publisher_id === user.user_id ? (id) => void remove(id) : undefined}/>) :
           <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-12 text-center"><Filter className="mx-auto text-slate-300" size={32}/><h2 className="mt-3 font-bold">No matching requests</h2><p className="mt-1 text-sm text-slate-500">Try another city or adjust your filters.</p><button className="btn-secondary mt-4" onClick={() => { setFilters(emptyFilters); setCity(user.current_city); }}>Clear filters</button></div>}
       </div>
       {filterOpen && <FilterModal filters={filters} cities={cities} onClose={() => setFilterOpen(false)} onApply={(next) => { setFilters(next); setFilterOpen(false); }}/>}
@@ -166,14 +178,14 @@ function NewPostModal({ cities, defaultCity, onClose, onCreate }: {
   return <Modal title="Create delivery request" onClose={onClose} wide>
     <form onSubmit={(e) => void submit(e)} className="space-y-4">
       <div className="grid gap-3 sm:grid-cols-2">
-        <label className="form-label sm:col-span-2">Request title<input className="form-input" value={form.title} onChange={(e) => update("title", e.target.value)} placeholder="What needs to be delivered?"/></label>
+        <label className="form-label sm:col-span-2">Request title<input className="form-input" maxLength={100} value={form.title} onChange={(e) => update("title", e.target.value)} placeholder="What needs to be delivered?"/></label>
         <label className="form-label">Post type<select className="form-input" value={form.post_type} onChange={(e) => update("post_type", e.target.value as CreateDeliveryInput["post_type"])}><option value="pickup">Pick up</option><option value="deliver">Deliver</option></select></label>
         <label className="form-label">Product category<select className="form-input" value={form.product_category} onChange={(e) => update("product_category", e.target.value as ProductCategory)}>{["food", "electronics", "furniture", "clothing", "books", "other"].map((x) => <option key={x} value={x}>{x}</option>)}</select></label>
-        <label className="form-label sm:col-span-2">Description<textarea className="form-input min-h-24 resize-y" value={form.description} onChange={(e) => update("description", e.target.value)} placeholder="Add pickup details, size or other useful information."/></label>
+        <label className="form-label sm:col-span-2">Description<textarea className="form-input min-h-24 resize-y" maxLength={200} value={form.description} onChange={(e) => update("description", e.target.value)} placeholder="Add pickup details, size or other useful information."/></label>
         <label className="form-label">Pickup city<select className="form-input" value={form.pickup_city} onChange={(e) => update("pickup_city", e.target.value)}>{cities.map((name) => <option key={name}>{name}</option>)}</select></label>
-        <label className="form-label">Pickup address<input className="form-input" value={form.pickup_address} onChange={(e) => update("pickup_address", e.target.value)}/></label>
+        <label className="form-label">Pickup address<input className="form-input" maxLength={100} value={form.pickup_address} onChange={(e) => update("pickup_address", e.target.value)}/></label>
         <label className="form-label">Destination city<select className="form-input" value={form.destination_city} onChange={(e) => update("destination_city", e.target.value)}>{cities.map((name) => <option key={name}>{name}</option>)}</select></label>
-        <label className="form-label">Destination address<input className="form-input" value={form.destination_address} onChange={(e) => update("destination_address", e.target.value)}/></label>
+        <label className="form-label">Destination address<input className="form-input" maxLength={100} value={form.destination_address} onChange={(e) => update("destination_address", e.target.value)}/></label>
         <label className="form-label">Offered price (€)<input className="form-input" type="number" min="0.01" step="0.01" value={form.offered_price} onChange={(e) => update("offered_price", Number(e.target.value))}/></label>
         <div className="grid grid-cols-2 gap-2">
           <label className="form-label">Available from<input className="form-input" type="date" value={form.available_from} onChange={(e) => update("available_from", e.target.value)}/></label>

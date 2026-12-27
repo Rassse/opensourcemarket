@@ -1,5 +1,5 @@
 import { initialUser } from "../data/mockData";
-import { REGIONS, cityCenter, cityInRegion, countryOf } from "../data/regions";
+import { REGIONS, cityInRegion } from "../data/regions";
 import type {
   CreateDeliveryInput,
   DeliveryFilters,
@@ -9,14 +9,10 @@ import type {
 } from "../types";
 
 // Every operation calls the REST API described in docs/FRONTEND_API_NEEDS.md.
-// While an endpoint does not exist yet (the backend answers 404/405 without our
-// error shape), the operation falls back to this browser's localStorage, so the
-// app keeps working and switches to the database as soon as the endpoint ships.
+// Delivery requests live only in the database. The user profile endpoints do not
+// exist yet, so the profile still falls back to this browser's localStorage.
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8080/api/v1";
-const CREATED_KEY = "ocs.created.v1";
-const ACCEPTED_KEY = "ocs.accepted.v1";
 const USER_KEY = "ocs.user.v1";
-
 // The prototype has no sign-in: everyone acts as this one demo user, which the
 // database seed must contain (with a courier profile).
 const DEMO_USER_ID = "1";
@@ -58,6 +54,13 @@ async function apiRequest<T>(path: string, init?: RequestInit): Promise<T | type
     apiError?.code ?? "HTTP_ERROR",
     apiError?.message ?? detail ?? `Request failed (HTTP ${response.status}).`,
   );
+}
+
+/** For operations that must reach the database: fail instead of falling back. */
+async function requireApi<T>(path: string, init?: RequestInit): Promise<T> {
+  const result = await apiRequest<T>(path, init);
+  if (result === NOT_IMPLEMENTED) throw new Error("Could not reach the backend. Nothing was saved.");
+  return result;
 }
 
 function regionQuery(region: string) {
@@ -108,15 +111,6 @@ async function fetchDeliveries(user: User): Promise<DeliveryRequest[]> {
   return rows;
 }
 
-async function allDeliveries(): Promise<DeliveryRequest[]> {
-  const user = await deliveryService.getUser();
-  const accepted = readJson<string[]>(ACCEPTED_KEY, []);
-  const rows = [...readJson<DeliveryRequest[]>(CREATED_KEY, []), ...(await fetchDeliveries(user))];
-  console.log("here")
-
-  return rows.map((item) => accepted.includes(item.request_id) ? { ...item, status: "assigned" } : item);
-}
-
 /**
  * Delivery data access for page components. The endpoints each operation
  * calls are listed in docs/FRONTEND_API_NEEDS.md.
@@ -125,7 +119,7 @@ export const deliveryService = {
   async list(filters?: Partial<DeliveryFilters>): Promise<DeliveryRequest[]> {
     console.log("LIST CALLED", filters);
 
-    const rows = await allDeliveries();
+    const rows = await fetchDeliveries(await deliveryService.getUser());
 
     console.log("ALL ROWS", rows);
     console.log("FILTERS", filters);
@@ -152,12 +146,10 @@ export const deliveryService = {
 
   async create(input: CreateDeliveryInput, publisherId: string): Promise<DeliveryRequest> {
     const user = await deliveryService.getUser();
-    const created = await apiRequest<DeliveryRequest>(`/delivery-requests?${regionQuery(user.operating_region)}`, {
+    return requireApi<DeliveryRequest>(`/delivery-requests?${regionQuery(user.operating_region)}`, {
       method: "POST",
       body: JSON.stringify({ ...input, publisher_id: publisherId }),
     });
-    if (created !== NOT_IMPLEMENTED) return created;
-    return createLocally(input, publisherId, user.operating_region);
   },
 
   async getUser(): Promise<User> {
@@ -187,18 +179,24 @@ export const deliveryService = {
   async accept(requestId: string): Promise<void> {
     const user = await deliveryService.getUser();
     try {
-      const result = await apiRequest<DeliveryRequest>(
+      await requireApi<DeliveryRequest>(
         `/delivery-requests/${encodeURIComponent(requestId)}/accept?${regionQuery(user.operating_region)}`,
         { method: "POST", body: JSON.stringify({ user_id: user.user_id }) },
       );
-      if (result !== NOT_IMPLEMENTED) return;
     } catch (error) {
       if (error instanceof ApiError && error.status === 409) {
         throw new Error("Someone else already accepted this delivery.");
       }
       throw error;
     }
-    await acceptLocally(requestId);
+  },
+
+  async delete(requestId: string): Promise<void> {
+    const user = await deliveryService.getUser();
+    await requireApi<void>(
+      `/delivery-requests/${encodeURIComponent(requestId)}?${regionQuery(user.operating_region)}`,
+      { method: "DELETE" },
+    );
   },
 
   async signIn(username: string): Promise<User> {
@@ -208,42 +206,3 @@ export const deliveryService = {
     return updated;
   },
 };
-
-// ---- Local fallbacks, used only while the matching endpoint is missing ----
-
-function createLocally(input: CreateDeliveryInput, publisherId: string, region: string): DeliveryRequest {
-  // The browser cannot geocode addresses, so a location gets its city centre.
-  const location = (city: string, address: string) => ({
-    location_id: crypto.randomUUID(),
-    city,
-    country: countryOf(region),
-    address,
-    ...(cityCenter(city) ?? cityCenter(cityInRegion(region, city))!),
-  });
-  const created: DeliveryRequest = {
-    request_id: crypto.randomUUID(),
-    publisher_id: publisherId,
-    title: input.title,
-    description: input.description,
-    post_type: input.post_type,
-    product_category: input.product_category,
-    offered_price: input.offered_price,
-    pickup_location: location(input.pickup_city, input.pickup_address),
-    destination_location: location(input.destination_city, input.destination_address),
-    status: "available",
-    created_at: new Date().toISOString(),
-    available_from: input.available_from,
-    available_until: input.available_until,
-  };
-  writeJson(CREATED_KEY, [created, ...readJson<DeliveryRequest[]>(CREATED_KEY, [])]);
-  return created;
-}
-
-async function acceptLocally(requestId: string): Promise<void> {
-  const rows = await allDeliveries();
-  const target = rows.find((item) => item.request_id === requestId);
-  if (!target || target.status !== "available") {
-    throw new Error("This delivery is no longer available.");
-  }
-  writeJson(ACCEPTED_KEY, [...readJson<string[]>(ACCEPTED_KEY, []), requestId]);
-}
