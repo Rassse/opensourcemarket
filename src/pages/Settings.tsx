@@ -52,7 +52,6 @@ export function Settings() {
         </div>
         {saved && <p role="status" className="mt-4 text-sm font-medium text-emerald-700">Profile updated.</p>}
       </form>
-      <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950"><strong>Backend note:</strong> A user's account role and courier profile should be separate concepts if one account can act as both publisher and courier. See the API contract.</div>
     </div>
   );
 }

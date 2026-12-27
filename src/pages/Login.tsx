@@ -39,7 +39,7 @@ export function Login() {
           {error && <p className="mt-3 text-sm text-red-600">{error}</p>}
           <button className="btn-primary mt-6 w-full justify-center">Sign in</button>
           <p className="mt-5 text-center text-sm text-slate-500">New to OCS? <Link className="font-semibold text-amber-700 hover:underline" to="/register">Create an account</Link></p>
-          <p className="mt-5 rounded-lg bg-amber-50 p-3 text-xs leading-relaxed text-amber-900">Demo mode: any non-empty password works. Authentication will be connected to the REST API later.</p>
+          <p className="mt-5 rounded-lg bg-amber-50 p-3 text-xs leading-relaxed text-amber-900">Demo mode: any non-empty password works.</p>
         </form>
       </div>
     </div>

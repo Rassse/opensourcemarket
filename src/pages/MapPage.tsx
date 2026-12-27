@@ -10,7 +10,7 @@ export function MapPage() {
   useEffect(() => { void deliveryService.list().then(setItems); }, []);
   return (
     <div className="space-y-6">
-      <div><p className="eyebrow">Geographical overview</p><h1 className="page-title">Delivery map</h1><p className="mt-1 text-sm text-slate-500">A schematic view of available requests. Coordinates are mock data.</p></div>
+      <div><p className="eyebrow">Geographical overview</p><h1 className="page-title">Delivery map</h1><p className="mt-1 text-sm text-slate-500">A schematic view of available requests.</p></div>
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_290px]">
         <section className="relative min-h-[520px] overflow-hidden rounded-2xl border border-slate-200 bg-[#e8efd9] shadow-sm">
           <div className="map-grid absolute inset-0 opacity-70"/>
@@ -45,11 +45,11 @@ export function MapPage() {
             <Info label="Search radius" value={`${user.search_radius_km} km`}/>
           </section>
           <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-            <p className="font-bold">Visible requests</p><p className="mt-1 text-3xl font-extrabold text-amber-700">{items.length}</p><p className="text-xs text-slate-500">Available in mock dataset</p>
+            <p className="font-bold">Visible requests</p><p className="mt-1 text-3xl font-extrabold text-amber-700">{items.length}</p><p className="text-xs text-slate-500">Available requests</p>
           </section>
         </aside>
       </div>
-      <p className="flex items-start gap-2 rounded-xl bg-blue-50 p-4 text-sm text-blue-900"><Route size={17} className="mt-0.5 shrink-0"/>Map integration is a placeholder. The backend should provide validated coordinates; a real map provider can be connected when the group decides on its mapping approach.</p>
+      <p className="flex items-start gap-2 rounded-xl bg-blue-50 p-4 text-sm text-blue-900"><Route size={17} className="mt-0.5 shrink-0"/>This map is a schematic view.</p>
     </div>
   );
 }
