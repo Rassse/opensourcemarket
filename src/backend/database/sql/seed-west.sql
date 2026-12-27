@@ -2,6 +2,7 @@
 -- Postgres runs this automatically when the db-north volume is first created.
 
 INSERT INTO users (user_id, username, email, role) VALUES
+    (1, 'courier_mika', 'mika@example.com', 'courier'),
     (101, 'publisher_101', 'publisher101@example.com', 'publisher'),
     (102, 'publisher_102', 'publisher102@example.com', 'publisher'),
     (103, 'publisher_103', 'publisher103@example.com', 'publisher'),
@@ -34,6 +35,9 @@ INSERT INTO delivery_requests (
     offered_price, pickup_location, destination_location, status,
     created_at, available_from, available_until
 ) VALUES
+    ('00000000-0000-0000-0000-000000001012', 1, 'Groceries to pick up from the market',
+     'Two light bags. Please keep them upright.', 'pickup', 'food',
+     7, 3, 4, 'available', now() - interval '1 minute', current_date, current_date + 1),
     ('00000000-0000-0000-0000-000000001001', 101, 'Parcel needs collecting from the post office',
      'A small electronics parcel. Please handle it carefully.', 'pickup', 'electronics',
      6.5, 1, 2, 'available', now() - interval '2 minutes', current_date, current_date + 1),
