@@ -236,7 +236,6 @@ function createLocally(input: CreateDeliveryInput, publisherId: string, region: 
     available_until: input.available_until,
   };
   writeJson(CREATED_KEY, [created, ...readJson<DeliveryRequest[]>(CREATED_KEY, [])]);
-  console.log("here")
   return created;
 }
 
