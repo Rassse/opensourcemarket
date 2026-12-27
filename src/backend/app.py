@@ -1,12 +1,16 @@
-
 """REST API for the Open Source Market. Run with: python src/backend/app.py"""
-import os
+from datetime import date
+from typing import Literal
+from uuid import UUID
 
 import uvicorn
+from database import database_service
+from database.database_service import ServiceError
 from fastapi import FastAPI, HTTPException
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from sqlalchemy import create_engine, text
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy.exc import SQLAlchemyError
 
 app = FastAPI(title="Open Source Market API")
@@ -19,117 +23,80 @@ app.add_middleware(
         for host in ("localhost", "127.0.0.1")
         for port in (5173, 4173)
     ],
-    allow_methods=["GET"],
+    allow_methods=["GET", "POST", "DELETE"],
     allow_headers=["*"],
 )
 
-# Database configuration based on region.
-DATABASES = {
-    "Central_country": os.getenv(
-        "Central_country_DATABASE_URL",
-        "postgresql+psycopg://postgres:postgres@localhost:5436/osmarket"
-    ),
-    "Finland": os.getenv(
-        "FINLAND_DATABASE_URL",
-        "postgresql+psycopg://postgres:postgres@localhost:5435/osmarket"
-    ),
-    "Spain": os.getenv(
-        "SPAIN_DATABASE_URL",
-        "postgresql+psycopg://postgres:postgres@localhost:5433/osmarket"
-    ),
-    "Germany": os.getenv(
-        "GERMANY_DATABASE_URL",
-        "postgresql+psycopg://postgres:postgres@localhost:5434/osmarket"
-    )
-}
+class NewDeliveryRequest(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
 
-# Create an engine for each configured database.
-ENGINES = {
-    region: create_engine(database_url, pool_pre_ping=True)
-    for region, database_url in DATABASES.items()
-}
+    publisher_id: int
+    title: str = Field(min_length=1, max_length=100)
+    description: str = Field(default="", max_length=200)
+    post_type: Literal["pickup", "deliver"]
+    product_category: Literal["food", "electronics", "furniture", "clothing", "books", "other"]
+    offered_price: float = Field(gt=0, allow_inf_nan=False)
+    pickup_city: str
+    pickup_address: str = Field(min_length=1, max_length=100)
+    destination_city: str
+    destination_address: str = Field(min_length=1, max_length=100)
+    available_from: date
+    available_until: date
 
-LIST_QUERY = text("""
-    SELECT r.request_id, r.publisher_id, r.title, r.description, r.post_type,
-           r.product_category, r.offered_price, r.status, r.created_at,
-           r.available_from, r.available_until,
-           p.location_id AS p_location_id, p.city AS p_city, p.country AS p_country,
-           p.address AS p_address, p.latitude AS p_latitude, p.longitude AS p_longitude,
-           d.location_id AS d_location_id, d.city AS d_city, d.country AS d_country,
-           d.address AS d_address, d.latitude AS d_latitude, d.longitude AS d_longitude
-    FROM delivery_requests r
-    JOIN locations p ON p.location_id = r.pickup_location
-    JOIN locations d ON d.location_id = r.destination_location
-    WHERE r.status = 'available'
-    ORDER BY r.created_at DESC
-""")
-
-LOCATION_FIELDS = (
-    "location_id",
-    "city",
-    "country",
-    "address",
-    "latitude",
-    "longitude",
-)
+    @model_validator(mode="after")
+    def check_dates(self):
+        if self.available_until < self.available_from:
+            raise ValueError("available_until must be on or after available_from")
+        return self
 
 
-def to_delivery_request(row):
-    """Shape a joined row like the DeliveryRequest type in src/types/index.ts."""
-    item = {
-        key: value
-        for key, value in row.items()
-        if not key.startswith(("p_", "d_"))
-    }
-
-    item["publisher_id"] = str(item["publisher_id"])
-
-    for name, prefix in (
-        ("pickup_location", "p_"),
-        ("destination_location", "d_"),
-    ):
-        location = {
-            field: row[prefix + field]
-            for field in LOCATION_FIELDS
-        }
-        location["location_id"] = str(location["location_id"])
-        item[name] = location
-
-    return item
+class AcceptBody(BaseModel):
+    user_id: int
 
 
 @app.get("/api/v1/delivery-requests")
 def list_delivery_requests(region: str):
     """Return available delivery requests from the database for the region."""
+    return database_service.list_available_requests(region)
 
-    engine = ENGINES.get(region)
 
-    if engine is None:
-        raise HTTPException(
-            status_code=400,
-            detail=f"Unsupported region: {region}. Supported regions: {list(ENGINES.keys())}"
-        )
+@app.post("/api/v1/delivery-requests", status_code=201)
+def create_delivery_request(region: str, body: NewDeliveryRequest):
+    return database_service.create_request(region, body.model_dump())
 
-    print("ok")
-    with engine.connect() as connection:
-        rows = connection.execute(LIST_QUERY).mappings().all()
 
-    return [to_delivery_request(row) for row in rows]
+@app.post("/api/v1/delivery-requests/{request_id}/accept")
+def accept_delivery_request(region: str, request_id: UUID, body: AcceptBody):
+    """Change the status from available to assigned."""
+    return database_service.accept_request(region, request_id, body.user_id)
+
+
+@app.delete("/api/v1/delivery-requests/{request_id}", status_code=204)
+def delete_delivery_request(region: str, request_id: UUID):
+    database_service.delete_request(region, request_id)
+
+
+def error_response(code, message):
+    raise HTTPException(status_code=code, detail=message);
+
+
+@app.exception_handler(ServiceError)
+def service_error(_request, error):
+    return error_response(error.code, error.message)
+
+
+@app.exception_handler(RequestValidationError)
+def validation_error(_request, error):
+    first = error.errors()[0]
+    field = ".".join(str(part) for part in first["loc"][1:])
+    message = f"{field}: {first['msg']}" if field else first["msg"]
+    return error_response(400, message)
 
 
 @app.exception_handler(SQLAlchemyError)
 def database_error(_request, error):
     print(f"Database error: {error}")
-
-    return JSONResponse(
-        status_code=503,
-        content={
-            "error": {
-                "code": "DATABASE_UNAVAILABLE",
-                "message": "Could not read from the database.",
-            }
-        },
-    )
+    return error_response(503, "Could not access the database.")
 
 
 if __name__ == "__main__":
